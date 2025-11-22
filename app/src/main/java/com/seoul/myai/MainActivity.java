@@ -1,6 +1,7 @@
 package com.seoul.myai;
 
 import android.os.Bundle;
+import android.provider.ContactsContract;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
@@ -15,17 +16,23 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.seoul.myai.db.DataDatabase;
+import com.seoul.myai.db.DataItemDao;
+
 import java.util.ArrayList;
+import java.util.List;
 
 public class MainActivity extends AppCompatActivity {
 
-    ArrayList<DataItem> list = new ArrayList<>();
+    private ArrayList<DataItem> list = new ArrayList<>();
 
-    RecyclerView recyclerView;
+    private RecyclerView recyclerView;
 
-    EditText editText;
+    private EditText editText;
 
-    Button addButton;
+    private Button addButton;
+
+    private DataItemDao dao;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,6 +40,8 @@ public class MainActivity extends AppCompatActivity {
 
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
+        dao = DataDatabase.getInstance(MainActivity.this).dataItemDao();
+
 
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
@@ -89,7 +98,16 @@ public class MainActivity extends AppCompatActivity {
 
                 item.setName(name);
                 list.add(item);
-                geminiAdapter.setList(list);
+                new Thread(new Runnable() {
+                    @Override
+                    public void run() {
+                        dao.insert(item);
+                    }
+                }).start();
+
+
+                geminiAdapter.notifyItemInserted(list.size() - 1);
+                recyclerView.scrollToPosition(list.size() - 1);
 
             }
         });
@@ -103,7 +121,20 @@ public class MainActivity extends AppCompatActivity {
                 geminiAdapter
         );
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        geminiAdapter.setList(list);
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                List<DataItem> getAllItems = dao.getAll();
+                list.addAll(getAllItems);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        geminiAdapter.setList(list);
+                    }
+                });
+            }
+        }).start();
 
 
         /*for(int i = 0; i < 100; i++) {
